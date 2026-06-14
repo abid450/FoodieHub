@@ -268,6 +268,7 @@ def send_daily_report():
     """
     try:
         from django.contrib.auth import get_user_model
+        from accounts.models import EmailVerification
         User = get_user_model()
         
         today = timezone.now().date()
@@ -510,3 +511,206 @@ def cleanup_all_expired():
     except Exception as e:
         logger.error(f"Cleanup failed: {str(e)}")
         return {'status': 'failed', 'error': str(e)}
+    
+
+
+
+# ============= NEW 2FA LOGIN TASKS (শুধু এই অংশটুকু যোগ করুন) =============
+
+@shared_task(bind=True, max_retries=3, default_retry_delay=60)
+def send_2fa_otp_email(self, user_id, otp_code):
+    """
+    Send 2FA OTP email for login
+    This is the NEW task for 2FA login
+    """
+    try:
+        user = User.objects.get(id=user_id)
+        
+        subject = 'Your 2FA Login Verification Code'
+        
+        html_content = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background: #6c63ff; color: white; padding: 20px; text-align: center; }}
+                .code {{ font-size: 36px; font-weight: bold; color: #6c63ff; 
+                         text-align: center; padding: 20px; background: #f4f4f4; 
+                         letter-spacing: 5px; }}
+                .warning {{ color: #ff9800; font-size: 12px; text-align: center; }}
+                .footer {{ margin-top: 30px; text-align: center; font-size: 12px; color: #999; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h2>🔐 Two-Factor Authentication (2FA)</h2>
+                </div>
+                <div style="padding: 20px;">
+                    <p>Hello <strong>{user.username}</strong>,</p>
+                    <p>We detected a login attempt to your account.</p>
+                    <p>Your verification code is:</p>
+                    <div class="code">{otp_code}</div>
+                    <p>This code will expire in <strong>10 minutes</strong>.</p>
+                    <p class="warning">If you didn't attempt to login, please ignore this email.</p>
+                </div>
+                <div class="footer">
+                    <p>This is an automated message, please do not reply.</p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        text_content = f"""
+        2FA Verification Code
+        
+        Hello {user.username},
+        
+        We detected a login attempt to your account.
+        
+        Your verification code is: {otp_code}
+        
+        This code will expire in 10 minutes.
+        
+        If you didn't attempt to login, please ignore this email.
+        
+        ---
+        This is an automated message, please do not reply.
+        """
+        
+        email = EmailMultiAlternatives(
+            subject,
+            text_content,
+            settings.DEFAULT_FROM_EMAIL,
+            [user.email]
+        )
+        email.attach_alternative(html_content, "text/html")
+        email.send()
+        
+        logger.info(f"2FA OTP email sent to {user.email}")
+        return {'status': 'success', 'user_id': user_id, 'otp_code': otp_code}
+        
+    except User.DoesNotExist:
+        logger.error(f"User {user_id} not found")
+        return {'status': 'failed', 'error': 'User not found'}
+    except Exception as e:
+        logger.error(f"Failed to send 2FA OTP email: {str(e)}")
+        raise self.retry(exc=e, countdown=60)
+
+
+@shared_task
+def send_2fa_enable_test_otp(self, user_id, otp_code):
+    """
+    Send test OTP when user enables 2FA
+    This is the NEW task for enabling 2FA
+    """
+    try:
+        user = User.objects.get(id=user_id)
+        
+        subject = '2FA Setup - Test Verification Code'
+        
+        html_content = f"""
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <style>
+                body {{ font-family: Arial, sans-serif; }}
+                .container {{ max-width: 600px; margin: 0 auto; padding: 20px; }}
+                .header {{ background: #4CAF50; color: white; padding: 20px; text-align: center; }}
+                .code {{ font-size: 36px; font-weight: bold; color: #4CAF50; 
+                         text-align: center; padding: 20px; background: #f4f4f4; 
+                         letter-spacing: 5px; }}
+            </style>
+        </head>
+        <body>
+            <div class="container">
+                <div class="header">
+                    <h2>Enable 2FA - Test Verification</h2>
+                </div>
+                <div style="padding: 20px;">
+                    <p>Hello <strong>{user.username}</strong>,</p>
+                    <p>You are enabling Two-Factor Authentication (2FA) for your account.</p>
+                    <p>Your test verification code is:</p>
+                    <div class="code">{otp_code}</div>
+                    <p>Enter this code to complete 2FA setup.</p>
+                    <p>This code will expire in <strong>10 minutes</strong>.</p>
+                </div>
+            </div>
+        </body>
+        </html>
+        """
+        
+        text_content = f"""
+        Enable 2FA - Test Verification
+        
+        Hello {user.username},
+        
+        You are enabling Two-Factor Authentication (2FA) for your account.
+        
+        Your test verification code is: {otp_code}
+        
+        Enter this code to complete 2FA setup.
+        This code will expire in 10 minutes.
+        """
+        
+        email = EmailMultiAlternatives(
+            subject,
+            text_content,
+            settings.DEFAULT_FROM_EMAIL,
+            [user.email]
+        )
+        email.attach_alternative(html_content, "text/html")
+        email.send()
+        
+        logger.info(f"2FA enable test OTP sent to {user.email}")
+        return {'status': 'success', 'user_id': user_id}
+        
+    except Exception as e:
+        logger.error(f"Failed to send 2FA enable test OTP: {str(e)}")
+        raise self.retry(exc=e, countdown=60)
+
+
+# ============= CLEANUP TASKS (ইতিমধ্যে থাকলে রাখুন, না থাকলে যোগ করুন) =============
+
+@shared_task
+def cleanup_expired_verifications():
+    """
+    Clean up expired email verifications
+    """
+    from django.utils import timezone
+    expired = EmailVerification.objects.filter(
+        expired_at__lte=timezone.now(),
+        status__in=['pending', 'failed']
+    )
+    count = expired.count()
+    expired.update(status='expired')
+    logger.info(f"Cleaned up {count} expired verifications")
+    return {'cleaned_up': count}
+
+
+
+#------------------------Order ---------------------------------------
+@shared_task(bind=True, max_retries=3, default_retry_delay=60)
+def send_order_confirmation_email(self, user_email, order_number):
+    try:
+        subject = f'Order #{order_number} Confirmation'
+        message = f'Thank you for your order! Order #{order_number} has been confirmed.'
+        send_mail(subject, message, settings.DEFAULT_FROM_EMAIL, [user_email])
+        logger.info(f"Order confirmation email sent to {user_email}")
+        return {'status': 'success'}
+    except Exception as e:
+        logger.error(f"Failed to send email: {str(e)}")
+        raise self.retry(exc=e, countdown=60)
+
+@shared_task
+def cleanup_expired_carts():
+    from django.utils import timezone
+    from datetime import timedelta
+    from .models import Cart
+    cutoff = timezone.now() - timedelta(days=7)
+    deleted, _ = Cart.objects.filter(updated_at__lt=cutoff).delete()
+    logger.info(f"Cleaned up {deleted} expired carts")
+    return {'deleted': deleted}

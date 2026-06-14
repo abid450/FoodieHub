@@ -16,9 +16,7 @@ from .serializers import (
 from .tasks import send_verification_email, send_welcome_email
 from .permissions import IsOwnerOrAdmin
 from .utils import get_client_ip, get_user_agent
-import logging
 
-logger = logging.getLogger(__name__)
 
 class UserViewSet(viewsets.ModelViewSet):
     queryset = User.objects.all()
@@ -63,9 +61,20 @@ class UserViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         
         verification = serializer.validated_data['verification']
+        verification.request_ip = get_client_ip(request)
+        verification.user_agent = get_user_agent(request)
+        verification.save(update_fields=['request_ip', 'user_agent'])
         verification.mark_as_verified()
-        
         send_welcome_email.delay(verification.user.id)
+
+        VerificationLog.objects.create(
+            user= verification.user,
+            verification=verification,
+            action='verify',
+            status='success',
+            ip_address=get_client_ip(request),
+            user_agent=get_user_agent(request)
+        )
         
         return Response({
             'success': True,

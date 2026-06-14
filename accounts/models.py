@@ -3,6 +3,7 @@ from django.db import models
 # Create your models here.
 import uuid
 import re
+import json
 from django.db import models
 from django.contrib.auth.models import AbstractUser
 from django.utils import timezone
@@ -324,9 +325,6 @@ def get_operator_from_phone(phone_number):
                 return operator
     
     return 'Unknown'
-
-
-
 
 
 

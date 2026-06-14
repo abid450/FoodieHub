@@ -4,6 +4,8 @@ from django.core.validators import EmailValidator
 from django.conf import settings
 from .models import User, EmailVerification, VerificationLog
 from .utils import generate_verification_code, mask_email, get_client_ip, get_user_agent
+import re
+
 
 class UserSerializer(serializers.ModelSerializer):
     full_name = serializers.SerializerMethodField()
@@ -21,6 +23,7 @@ class UserSerializer(serializers.ModelSerializer):
 class UserRegistrationSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=True, validators=[validate_password])
     password2 = serializers.CharField(write_only=True, required=True)
+    phone_number = serializers.CharField(write_only=True, required=True)
     
     class Meta:
         model = User
@@ -29,8 +32,19 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
     def validate_username(self, value):
         if User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError("A user with that username already exists.")
+        
+        elif len(value)< 4 :
+            raise serializers.ValidationError('Username must be at least 4 characters.')
+        
+        
+        # Check 3: Must contain at least one letter (cannot be completely numeric)
+        elif not any(char.isalpha() for char in value):
+            raise serializers.ValidationError(
+                "Username cannot be completely numeric. Must contain at least one letter. Examples: abid, abid44"
+            )
         return value
     
+
     def validate_email(self, value):
         if User.objects.filter(email__iexact=value).exists():
             raise serializers.ValidationError("A user with that email already exists.")

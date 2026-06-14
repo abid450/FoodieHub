@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>কার্ট - E-Shop</title>
+    <link rel="stylesheet" href="/static/main.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand"><a href="index.html">🛍️ E-Shop</a></div>
+            <div class="nav-menu" id="navMenu">
+                <ul>
+                    <li><a href="index.html">হোম</a></li>
+                    <li><a href="products.html">পণ্য</a></li>
+                    <li><a href="cart.html" class="active">কার্ট <span id="cartCount" class="cart-badge">0</span></a></li>
+                    <li><a href="orders.html">অর্ডার</a></li>
+                </ul>
+            </div>
+            <div class="nav-auth" id="navAuth"><a href="#" id="authLink" class="btn-auth">লগইন</a></div>
+            <div class="hamburger"><span></span><span></span><span></span></div>
+        </div>
+    </nav>
+
+    <section class="cart-page">
+        <div class="container">
+            <h1>শপিং কার্ট</h1>
+            <div class="cart-container">
+                <div class="cart-items" id="cartItems"></div>
+                <div class="cart-summary" id="cartSummary"></div>
+            </div>
+            <div id="emptyCart" class="empty-cart" style="display: none;">
+                <i class="fas fa-shopping-cart"></i>
+                <h3>আপনার কার্ট খালি</h3>
+                <p>শপিং শুরু করতে পণ্য যোগ করুন</p>
+                <a href="products.html" class="btn btn-primary">পণ্য দেখুন</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer"><div class="container"><div class="footer-bottom"><p>&copy; 2024 E-Shop</p></div></div></footer>
+
+    <div id="authModal" class="modal"><!-- Same as index.html --></div>
+
+    <script src="js/auth.js"></script>
+    <script src="/static/js/cart.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
